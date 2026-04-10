@@ -1,36 +1,61 @@
-import { Routes, Route, Link, Navigate } from 'react-router-dom'
+import { useState } from 'react'
+import { Routes, Route, Link, Navigate, useNavigate } from 'react-router-dom'
 
 function LandingPage() {
   return (
     <div>
       <h1>Presto</h1>
-      <Link to="/login">Login</Link>
-      <br />
-      <Link to="/register">Register</Link>
+      <p>Welcome to Presto</p>
+      <div>
+        <Link to="/login">Login</Link>
+      </div>
+      <div>
+        <Link to="/register">Register</Link>
+      </div>
     </div>
   )
 }
 
 function LoginPage() {
-  return <h1>Login Page</h1>
-}
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const navigate = useNavigate()
 
-function RegisterPage() {
-  return <h1>Register Page</h1>
-}
+  const handleLogin = async (e: React.FormEvent) => {
+    e.preventDefault()
 
-function DashboardPage() {
-  return <h1>Dashboard</h1>
-}
+    try {
+      const res = await fetch('http://localhost:5005/admin/auth/login', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ email, password }),
+      })
 
-export default function App() {
+      const data = await res.json()
+
+      if (data.error) {
+        window.alert(data.error)
+        return
+      }
+
+      localStorage.setItem('token', data.token)
+      navigate('/dashboard')
+    } catch {
+      window.alert('Network error')
+    }
+  }
+
   return (
-    <Routes>
-      <Route path="/" element={<LandingPage />} />
-      <Route path="/login" element={<LoginPage />} />
-      <Route path="/register" element={<RegisterPage />} />
-      <Route path="/dashboard" element={<DashboardPage />} />
-      <Route path="*" element={<Navigate to="/" />} />
-    </Routes>
-  )
-}
+    <div>
+      <h1>Login</h1>
+      <form onSubmit={handleLogin}>
+        <div>
+          <input
+            type="email"
+            placeholder="Email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+          />
+        </div>
