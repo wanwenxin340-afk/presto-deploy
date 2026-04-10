@@ -136,3 +136,75 @@ function RegisterPage() {
             onChange={(e) => setName(e.target.value)}
           />
         </div>
+        <div>
+          <input
+            type="password"
+            placeholder="Password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+          />
+        </div>
+
+        <div>
+          <input
+            type="password"
+            placeholder="Confirm Password"
+            value={confirmPassword}
+            onChange={(e) => setConfirmPassword(e.target.value)}
+          />
+        </div>
+
+        <button type="submit">Register</button>
+      </form>
+
+      <br />
+      <Link to="/">Back to Home</Link>
+    </div>
+  )
+}
+
+function DashboardPage() {
+  const navigate = useNavigate()
+
+  const handleLogout = () => {
+    localStorage.removeItem('token')
+    navigate('/')
+  }
+
+  return (
+    <div>
+      <h1>Dashboard</h1>
+      <p>You are logged in.</p>
+      <button onClick={handleLogout}>Logout</button>
+    </div>
+  )
+}
+
+function ProtectedRoute({ children }: { children: JSX.Element }) {
+  const token = localStorage.getItem('token')
+
+  if (!token) {
+    return <Navigate to="/login" replace />
+  }
+
+  return children
+}
+
+export default function App() {
+  return (
+    <Routes>
+      <Route path="/" element={<LandingPage />} />
+      <Route path="/login" element={<LoginPage />} />
+      <Route path="/register" element={<RegisterPage />} />
+      <Route
+        path="/dashboard"
+        element={
+          <ProtectedRoute>
+            <DashboardPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
+  )
+}
