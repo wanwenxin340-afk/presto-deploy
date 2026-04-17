@@ -188,6 +188,7 @@ function DashboardPage() {
 
       if (data.error) {
         window.alert(data.error)
+        setLoading(false)
         return
       }
 
@@ -197,6 +198,64 @@ function DashboardPage() {
       window.alert('Failed to load store')
     } finally {
       setLoading(false)
+    }
+  }
+
+  const handleCreateQuiz = async () => {
+    const token = localStorage.getItem('token')
+    const name = window.prompt('Enter quiz name')
+
+    if (!name || !name.trim()) {
+      return
+    }
+
+    try {
+      const getRes = await fetch('http://localhost:5005/store', {
+        method: 'GET',
+        headers: {
+          Authorization: token || '',
+        },
+      })
+
+      const getData = await getRes.json()
+
+      if (getData.error) {
+        window.alert(getData.error)
+        return
+      }
+
+      const store = getData.store || {}
+      const currentQuizzes = store.quizzes || []
+
+      const newQuiz: Quiz = {
+        id: Date.now(),
+        name: name.trim(),
+      }
+
+      const updatedStore = {
+        ...store,
+        quizzes: [...currentQuizzes, newQuiz],
+      }
+
+      const putRes = await fetch('http://localhost:5005/store', {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: token || '',
+        },
+        body: JSON.stringify({ store: updatedStore }),
+      })
+
+      const putData = await putRes.json()
+
+      if (putData.error) {
+        window.alert(putData.error)
+        return
+      }
+
+      setQuizzes([...currentQuizzes, newQuiz])
+    } catch {
+      window.alert('Failed to create quiz')
     }
   }
 
@@ -211,6 +270,7 @@ function DashboardPage() {
       <button onClick={handleLogout}>Logout</button>
 
       <h2>Your Quizzes</h2>
+      <button onClick={handleCreateQuiz}>Create Quiz</button>
 
       {loading ? (
         <p>Loading...</p>
