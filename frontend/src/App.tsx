@@ -1,5 +1,10 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Routes, Route, Link, Navigate, useNavigate } from 'react-router-dom'
+
+type Quiz = {
+  quizId: number
+  name: string
+}
 
 function LandingPage() {
   return (
@@ -59,6 +64,7 @@ function LoginPage() {
             onChange={(e) => setEmail(e.target.value)}
           />
         </div>
+
         <div>
           <input
             type="password"
@@ -136,6 +142,7 @@ function RegisterPage() {
             onChange={(e) => setName(e.target.value)}
           />
         </div>
+
         <div>
           <input
             type="password"
@@ -165,29 +172,77 @@ function RegisterPage() {
 
 function DashboardPage() {
   const navigate = useNavigate()
+  const [quizzes, setQuizzes] = useState<Quiz[]>([])
+  const [loading, setLoading] = useState(true)
 
   const handleLogout = () => {
     localStorage.removeItem('token')
     navigate('/')
   }
 
+  const fetchQuizzes = async () => {
+    const token = localStorage.getItem('token')
+
+    try {
+      const res = await fetch('http://localhost:5005/admin/quiz', {
+        method: 'GET',
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      })
+
+      const data = await res.json()
+
+      if (data.error) {
+        window.alert(data.error)
+        return
+      }
+
+      setQuizzes(data.quizzes || [])
+    } catch {
+      window.alert('Failed to load quizzes')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    fetchQuizzes()
+  }, [])
+
   return (
     <div>
       <h1>Dashboard</h1>
       <p>You are logged in.</p>
       <button onClick={handleLogout}>Logout</button>
+
+      <h2>Your Quizzes</h2>
+
+      {loading ? (
+        <p>Loading...</p>
+      ) : quizzes.length === 0 ? (
+        <p>No quizzes yet.</p>
+      ) : (
+        <ul>
+          {quizzes.map((quiz) => (
+            <li key={quiz.quizId}>
+              {quiz.name} (ID: {quiz.quizId})
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   )
 }
 
-function ProtectedRoute({ children }: { children: JSX.Element }) {
+function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const token = localStorage.getItem('token')
 
   if (!token) {
     return <Navigate to="/login" replace />
   }
 
-  return children
+  return <>{children}</>
 }
 
 export default function App() {
