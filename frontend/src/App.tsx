@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react'
 import { Routes, Route, Link, Navigate, useNavigate } from 'react-router-dom'
 
 type Quiz = {
-  quizId: number
+  id?: number
+  quizId?: number
   name: string
 }
 
@@ -64,7 +65,6 @@ function LoginPage() {
             onChange={(e) => setEmail(e.target.value)}
           />
         </div>
-
         <div>
           <input
             type="password"
@@ -73,10 +73,8 @@ function LoginPage() {
             onChange={(e) => setPassword(e.target.value)}
           />
         </div>
-
         <button type="submit">Login</button>
       </form>
-
       <br />
       <Link to="/">Back to Home</Link>
     </div>
@@ -133,7 +131,6 @@ function RegisterPage() {
             onChange={(e) => setEmail(e.target.value)}
           />
         </div>
-
         <div>
           <input
             type="text"
@@ -142,7 +139,6 @@ function RegisterPage() {
             onChange={(e) => setName(e.target.value)}
           />
         </div>
-
         <div>
           <input
             type="password"
@@ -151,7 +147,6 @@ function RegisterPage() {
             onChange={(e) => setPassword(e.target.value)}
           />
         </div>
-
         <div>
           <input
             type="password"
@@ -160,10 +155,8 @@ function RegisterPage() {
             onChange={(e) => setConfirmPassword(e.target.value)}
           />
         </div>
-
         <button type="submit">Register</button>
       </form>
-
       <br />
       <Link to="/">Back to Home</Link>
     </div>
@@ -180,14 +173,14 @@ function DashboardPage() {
     navigate('/')
   }
 
-  const fetchQuizzes = async () => {
+  const fetchStore = async () => {
     const token = localStorage.getItem('token')
 
     try {
-      const res = await fetch('http://localhost:5005/admin/quiz', {
+      const res = await fetch('http://localhost:5005/store', {
         method: 'GET',
         headers: {
-          Authorization: `Bearer ${token}`,
+          Authorization: token || '',
         },
       })
 
@@ -198,16 +191,17 @@ function DashboardPage() {
         return
       }
 
-      setQuizzes(data.quizzes || [])
+      const store = data.store || {}
+      setQuizzes(store.quizzes || [])
     } catch {
-      window.alert('Failed to load quizzes')
+      window.alert('Failed to load store')
     } finally {
       setLoading(false)
     }
   }
 
   useEffect(() => {
-    fetchQuizzes()
+    fetchStore()
   }, [])
 
   return (
@@ -224,9 +218,9 @@ function DashboardPage() {
         <p>No quizzes yet.</p>
       ) : (
         <ul>
-          {quizzes.map((quiz) => (
-            <li key={quiz.quizId}>
-              {quiz.name} (ID: {quiz.quizId})
+          {quizzes.map((quiz, index) => (
+            <li key={quiz.id ?? quiz.quizId ?? index}>
+              {quiz.name}
             </li>
           ))}
         </ul>
