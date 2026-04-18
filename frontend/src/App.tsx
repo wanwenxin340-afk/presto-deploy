@@ -12,6 +12,7 @@ type Quiz = {
   name: string
   thumbnailUrl?: string
   questions?: Question[]
+  activeSession?: boolean
 }
 
 function LandingPage() {
@@ -209,7 +210,20 @@ function DashboardPage() {
   const [quizzes, setQuizzes] = useState<Quiz[]>([])
   const [loading, setLoading] = useState(true)
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
+    const token = localStorage.getItem('token') || ''
+
+    try {
+      await fetch('http://localhost:5005/admin/auth/logout', {
+        method: 'POST',
+        headers: {
+          Authorization: token,
+        },
+      })
+    } catch {
+      // ignore logout network failure
+    }
+
     localStorage.removeItem('token')
     navigate('/')
   }
@@ -227,8 +241,19 @@ function DashboardPage() {
     }
   }
 
-  const handleCreateQuiz = async () => {
+  const persistQuizzes = async (updatedQuizzes: Quiz[]) => {
     const token = localStorage.getItem('token') || ''
+    const store = await getStore(token)
+
+    await saveStore(token, {
+      ...store,
+      quizzes: updatedQuizzes,
+    })
+
+    setQuizzes(updatedQuizzes)
+  }
+
+  const handleCreateQuiz = async () => {
     const name = window.prompt('Enter quiz name')
 
     if (!name || !name.trim()) {
@@ -241,24 +266,16 @@ function DashboardPage() {
         name: name.trim(),
         thumbnailUrl: '',
         questions: [],
+        activeSession: false,
       }
 
-      const updatedQuizzes = [...quizzes, newQuiz]
-      const store = await getStore(token)
-
-      await saveStore(token, {
-        ...store,
-        quizzes: updatedQuizzes,
-      })
-
-      setQuizzes(updatedQuizzes)
+      await persistQuizzes([...quizzes, newQuiz])
     } catch (err) {
       window.alert(err instanceof Error ? err.message : 'Failed to create quiz')
     }
   }
 
   const handleDeleteQuiz = async (quizToDelete: Quiz, indexToDelete: number) => {
-    const token = localStorage.getItem('token') || ''
     const confirmed = window.confirm(`Delete "${quizToDelete.name}"?`)
 
     if (!confirmed) {
@@ -272,21 +289,13 @@ function DashboardPage() {
         return quizKey !== deleteKey
       })
 
-      const store = await getStore(token)
-
-      await saveStore(token, {
-        ...store,
-        quizzes: updatedQuizzes,
-      })
-
-      setQuizzes(updatedQuizzes)
+      await persistQuizzes(updatedQuizzes)
     } catch (err) {
       window.alert(err instanceof Error ? err.message : 'Failed to delete quiz')
     }
   }
 
   const handleRenameQuiz = async (quizToRename: Quiz, indexToRename: number) => {
-    const token = localStorage.getItem('token') || ''
     const newName = window.prompt('Enter new quiz name', quizToRename.name)
 
     if (!newName || !newName.trim()) {
@@ -308,16 +317,33 @@ function DashboardPage() {
         return quiz
       })
 
-      const store = await getStore(token)
-
-      await saveStore(token, {
-        ...store,
-        quizzes: updatedQuizzes,
-      })
-
-      setQuizzes(updatedQuizzes)
+      await persistQuizzes(updatedQuizzes)
     } catch (err) {
       window.alert(err instanceof Error ? err.message : 'Failed to rename quiz')
+    }
+  }
+
+  const handleStartSession = async (quizToStart: Quiz, indexToStart: number) => {
+    try {
+      const updatedQuizzes = quizzes.map((quiz, index) => {
+        const quizKey = quiz.id ?? quiz.quizId ?? index
+        const startKey = quizToStart.id ?? quizToStart.quizId ?? indexToStart
+
+        if (quizKey === startKey) {
+          return {
+            ...quiz,
+            activeSession: true,
+          }
+        }
+
+        return quiz
+      })
+
+      await persistQuizzes(updatedQuizzes)
+      const playId = String(quizToStart.id ?? quizToStart.quizId ?? indexToStart)
+      navigate(`/play/${playId}`)
+    } catch (err) {
+      window.alert(err instanceof Error ? err.message : 'Failed to start session')
     }
   }
 
@@ -345,8 +371,9 @@ function DashboardPage() {
 
             return (
               <li key={quizKey}>
-                {quiz.name}{' '}
+                {quiz.name} {quiz.activeSession ? '(Session Active)' : ''}{' '}
                 <button onClick={() => navigate(`/quiz/${quizKey}`)}>Edit</button>{' '}
+                <button onClick={() => handleStartSession(quiz, index)}>Start</button>{' '}
                 <button onClick={() => handleRenameQuiz(quiz, index)}>Rename</button>{' '}
                 <button onClick={() => handleDeleteQuiz(quiz, index)}>Delete</button>
               </li>
@@ -384,8 +411,37 @@ function QuizDetailsPage() {
     }
   }
 
-  const handleAddQuestion = async () => {
+  const updateCurrentQuiz = async (
+    updater: (currentQuiz: Quiz) => Quiz
+  ) => {
     const token = localStorage.getItem('token') || ''
+    const store = await getStore(token)
+    const quizzes: Quiz[] = store.quizzes || []
+
+    const updatedQuizzes = quizzes.map((item, index) => {
+      const currentId = String(item.id ?? item.quizId ?? index)
+
+      if (currentId === quizId) {
+        return updater(item)
+      }
+
+      return item
+    })
+
+    await saveStore(token, {
+      ...store,
+      quizzes: updatedQuizzes,
+    })
+
+    const updatedQuiz =
+      updatedQuizzes.find((item, index) => String(item.id ?? item.quizId ?? index) === quizId) ||
+      null
+
+    setQuiz(updatedQuiz)
+    return updatedQuiz
+  }
+
+  const handleAddQuestion = async () => {
     const questionText = window.prompt('Enter question text')
 
     if (!questionText || !questionText.trim()) {
@@ -393,46 +449,25 @@ function QuizDetailsPage() {
     }
 
     try {
-      const store = await getStore(token)
-      const quizzes: Quiz[] = store.quizzes || []
-
-      const updatedQuizzes = quizzes.map((item, index) => {
-        const currentId = String(item.id ?? item.quizId ?? index)
-
-        if (currentId === quizId) {
-          const currentQuestions = item.questions || []
-
-          const newQuestion: Question = {
-            id: Date.now(),
-            question: questionText.trim(),
-          }
-
-          return {
-            ...item,
-            questions: [...currentQuestions, newQuestion],
-          }
+      await updateCurrentQuiz((currentQuiz) => {
+        const currentQuestions = currentQuiz.questions || []
+        return {
+          ...currentQuiz,
+          questions: [
+            ...currentQuestions,
+            {
+              id: Date.now(),
+              question: questionText.trim(),
+            },
+          ],
         }
-
-        return item
       })
-
-      await saveStore(token, {
-        ...store,
-        quizzes: updatedQuizzes,
-      })
-
-      const updatedQuiz =
-        updatedQuizzes.find((item, index) => String(item.id ?? item.quizId ?? index) === quizId) ||
-        null
-
-      setQuiz(updatedQuiz)
     } catch (err) {
       window.alert(err instanceof Error ? err.message : 'Failed to add question')
     }
   }
 
   const handleRenameQuestion = async (questionToRename: Question) => {
-    const token = localStorage.getItem('token') || ''
     const newText = window.prompt('Enter new question text', questionToRename.question)
 
     if (!newText || !newText.trim()) {
@@ -440,49 +475,20 @@ function QuizDetailsPage() {
     }
 
     try {
-      const store = await getStore(token)
-      const quizzes: Quiz[] = store.quizzes || []
-
-      const updatedQuizzes = quizzes.map((item, index) => {
-        const currentId = String(item.id ?? item.quizId ?? index)
-
-        if (currentId === quizId) {
-          const updatedQuestions = (item.questions || []).map((question) => {
-            if (question.id === questionToRename.id) {
-              return {
-                ...question,
-                question: newText.trim(),
-              }
-            }
-            return question
-          })
-
-          return {
-            ...item,
-            questions: updatedQuestions,
-          }
-        }
-
-        return item
-      })
-
-      await saveStore(token, {
-        ...store,
-        quizzes: updatedQuizzes,
-      })
-
-      const updatedQuiz =
-        updatedQuizzes.find((item, index) => String(item.id ?? item.quizId ?? index) === quizId) ||
-        null
-
-      setQuiz(updatedQuiz)
+      await updateCurrentQuiz((currentQuiz) => ({
+        ...currentQuiz,
+        questions: (currentQuiz.questions || []).map((question) =>
+          question.id === questionToRename.id
+            ? { ...question, question: newText.trim() }
+            : question
+        ),
+      }))
     } catch (err) {
       window.alert(err instanceof Error ? err.message : 'Failed to rename question')
     }
   }
 
   const handleDeleteQuestion = async (questionToDelete: Question) => {
-    const token = localStorage.getItem('token') || ''
     const confirmed = window.confirm(`Delete question "${questionToDelete.question}"?`)
 
     if (!confirmed) {
@@ -490,71 +496,25 @@ function QuizDetailsPage() {
     }
 
     try {
-      const store = await getStore(token)
-      const quizzes: Quiz[] = store.quizzes || []
-
-      const updatedQuizzes = quizzes.map((item, index) => {
-        const currentId = String(item.id ?? item.quizId ?? index)
-
-        if (currentId === quizId) {
-          const updatedQuestions = (item.questions || []).filter(
-            (question) => question.id !== questionToDelete.id
-          )
-
-          return {
-            ...item,
-            questions: updatedQuestions,
-          }
-        }
-
-        return item
-      })
-
-      await saveStore(token, {
-        ...store,
-        quizzes: updatedQuizzes,
-      })
-
-      const updatedQuiz =
-        updatedQuizzes.find((item, index) => String(item.id ?? item.quizId ?? index) === quizId) ||
-        null
-
-      setQuiz(updatedQuiz)
+      await updateCurrentQuiz((currentQuiz) => ({
+        ...currentQuiz,
+        questions: (currentQuiz.questions || []).filter(
+          (question) => question.id !== questionToDelete.id
+        ),
+      }))
     } catch (err) {
       window.alert(err instanceof Error ? err.message : 'Failed to delete question')
     }
   }
 
   const handleSaveThumbnail = async () => {
-    const token = localStorage.getItem('token') || ''
-
     try {
-      const store = await getStore(token)
-      const quizzes: Quiz[] = store.quizzes || []
+      const updatedQuiz = await updateCurrentQuiz((currentQuiz) => ({
+        ...currentQuiz,
+        thumbnailUrl: thumbnailInput.trim(),
+      }))
 
-      const updatedQuizzes = quizzes.map((item, index) => {
-        const currentId = String(item.id ?? item.quizId ?? index)
-
-        if (currentId === quizId) {
-          return {
-            ...item,
-            thumbnailUrl: thumbnailInput.trim(),
-          }
-        }
-
-        return item
-      })
-
-      await saveStore(token, {
-        ...store,
-        quizzes: updatedQuizzes,
-      })
-
-      const updatedQuiz =
-        updatedQuizzes.find((item, index) => String(item.id ?? item.quizId ?? index) === quizId) ||
-        null
-
-      setQuiz(updatedQuiz)
+      setThumbnailInput(updatedQuiz?.thumbnailUrl || '')
       window.alert('Thumbnail saved')
     } catch (err) {
       window.alert(err instanceof Error ? err.message : 'Failed to save thumbnail')
@@ -578,6 +538,7 @@ function QuizDetailsPage() {
         <div>
           <h2>{quiz.name}</h2>
           <p>Quiz ID: {String(quiz.id ?? quiz.quizId ?? '')}</p>
+          <p>Session: {quiz.activeSession ? 'Active' : 'Inactive'}</p>
           <p>Questions count: {quiz.questions?.length || 0}</p>
 
           <h3>Thumbnail</h3>
@@ -619,39 +580,68 @@ function QuizDetailsPage() {
   )
 }
 
-function ProtectedRoute({ children }: { children: React.ReactNode }) {
-  const token = localStorage.getItem('token')
+function PlayPage() {
+  const navigate = useNavigate()
+  const { quizId } = useParams()
+  const [quiz, setQuiz] = useState<Quiz | null>(null)
+  const [loading, setLoading] = useState(true)
 
-  if (!token) {
-    return <Navigate to="/login" replace />
+  const fetchQuiz = async () => {
+    const token = localStorage.getItem('token') || ''
+
+    try {
+      const store = await getStore(token)
+      const quizzes: Quiz[] = store.quizzes || []
+
+      const foundQuiz =
+        quizzes.find((item, index) => String(item.id ?? item.quizId ?? index) === quizId) || null
+
+      setQuiz(foundQuiz)
+    } catch (err) {
+      window.alert(err instanceof Error ? err.message : 'Failed to load play page')
+    } finally {
+      setLoading(false)
+    }
   }
 
-  return <>{children}</>
-}
+  const handleEndSession = async () => {
+    const token = localStorage.getItem('token') || ''
 
-export default function App() {
+    try {
+      const store = await getStore(token)
+      const quizzes: Quiz[] = store.quizzes || []
+
+      const updatedQuizzes = quizzes.map((item, index) => {
+        const currentId = String(item.id ?? item.quizId ?? index)
+
+        if (currentId === quizId) {
+          return {
+            ...item,
+            activeSession: false,
+          }
+        }
+
+        return item
+      })
+
+      await saveStore(token, {
+        ...store,
+        quizzes: updatedQuizzes,
+      })
+
+      navigate('/dashboard')
+    } catch (err) {
+      window.alert(err instanceof Error ? err.message : 'Failed to end session')
+    }
+  }
+
+  useEffect(() => {
+    fetchQuiz()
+  }, [quizId])
+
   return (
-    <Routes>
-      <Route path="/" element={<LandingPage />} />
-      <Route path="/login" element={<LoginPage />} />
-      <Route path="/register" element={<RegisterPage />} />
-      <Route
-        path="/dashboard"
-        element={
-          <ProtectedRoute>
-            <DashboardPage />
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/quiz/:quizId"
-        element={
-          <ProtectedRoute>
-            <QuizDetailsPage />
-          </ProtectedRoute>
-        }
-      />
-      <Route path="*" element={<Navigate to="/" replace />} />
-    </Routes>
-  )
-}
+    <div>
+      <h1>Play Quiz</h1>
+      <button onClick={() => navigate('/dashboard')}>Back to Dashboard</button>
+
+      {loading ? (
