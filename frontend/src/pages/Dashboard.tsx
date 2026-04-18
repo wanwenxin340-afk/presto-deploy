@@ -5,11 +5,13 @@ import { getStore, saveStore } from '../api/helpers';
 import type { Presentation } from '../utils/types';
 import { Button } from '../components/common/Button';
 import { NewPresentationModal } from '../components/NewPresentationModal';
+import { ErrorModal } from '../components/common/ErrorModal';
 import * as S from './DashboardStyles';
 
 export const DashboardPage: React.FC = () => {
   const [presentations, setPresentations] = useState<Presentation[]>([]);
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [error, setError] = useState('');
   const { token } = useAuth();
   const navigate = useNavigate();
 
@@ -17,9 +19,14 @@ export const DashboardPage: React.FC = () => {
     if (!token) return;
     try {
       const store = await getStore(token);
-      setPresentations(store.store?.presentations || []);
+      const pres = store.store?.presentations || [];
+      // Feature Set 2.1.2: Sort by creation time (reverse)
+      pres.sort((a: Presentation, b: Presentation) => 
+        new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime()
+      );
+      setPresentations(pres);
     } catch (err) {
-      console.error(err);
+      setError(err instanceof Error ? err.message : 'Failed to load presentations');
     }
   };
 
@@ -30,14 +37,15 @@ export const DashboardPage: React.FC = () => {
       description,
       thumbnail,
       slides: [{ id: 'slide-1', elements: [] }],
+      createdAt: new Date().toISOString(),
     };
 
-    const updated = [...presentations, newPres];
+    const updated = [newPres, ...presentations];
     try {
       await saveStore(token!, { presentations: updated });
       setPresentations(updated);
     } catch (err) {
-      alert(err);
+      setError(err instanceof Error ? err.message : 'Failed to create presentation');
     }
   };
 
@@ -77,6 +85,7 @@ export const DashboardPage: React.FC = () => {
           </S.Card>
         ))}
       </S.PresentationGrid>
+      <ErrorModal message={error} onClose={() => setError('')} />
     </S.DashboardContainer>
   );
 };

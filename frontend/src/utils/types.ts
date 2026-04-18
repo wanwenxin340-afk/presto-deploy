@@ -23,4 +23,5 @@ export interface Presentation {
   defaultBackgroundType?: 'solid' | 'gradient' | 'image';
   history?: { timestamp: string; slides: Slide[] }[];
   lastHistorySave?: string;
+  createdAt: string;
 }

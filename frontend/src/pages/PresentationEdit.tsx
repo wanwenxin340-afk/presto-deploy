@@ -10,6 +10,7 @@ import { ElementRenderer } from '../components/ElementRenderer';
 import { BackgroundModal } from '../components/BackgroundModal';
 import { SlideControlPanel } from '../components/SlideControlPanel';
 import { HistoryModal } from '../components/HistoryModal';
+import { ErrorModal } from '../components/common/ErrorModal';
 import { FormField, Label, Input } from '../components/common/Input';
 import { fileToDataUrl } from '../utils/helpers';
 import { ArrowLeft, ArrowRight, Trash2, Edit3, Plus, Home, Type, Image as ImageIcon, Video, Code, Play, History } from 'lucide-react';
@@ -24,6 +25,7 @@ export const PresentationEdit: React.FC = () => {
   const [presentation, setPresentation] = useState<Presentation | null>(null);
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
+  const [error, setError] = useState('');
   const [editName, setEditName] = useState('');
   const [editThumbnail, setEditThumbnail] = useState('');
 
@@ -80,7 +82,7 @@ export const PresentationEdit: React.FC = () => {
       await saveStore(token, { ...store.store, presentations: updatedPresentations });
       setPresentation(updatedPres);
     } catch (err) {
-      alert(err);
+      setError(err instanceof Error ? err.message : 'Failed to update presentation');
     }
   };
 
@@ -92,7 +94,7 @@ export const PresentationEdit: React.FC = () => {
       await saveStore(token, { ...store.store, presentations: updatedPresentations });
       navigate('/dashboard');
     } catch (err) {
-      alert(err);
+      setError(err instanceof Error ? err.message : 'Failed to delete presentation');
     }
   };
 
@@ -119,7 +121,7 @@ export const PresentationEdit: React.FC = () => {
   const handleDeleteSlide = () => {
     if (!presentation) return;
     if (presentation.slides.length === 1) {
-      alert('Cannot delete the only slide. Delete the presentation instead.');
+      setError('Cannot delete the only slide. Delete the presentation instead.');
       return;
     }
     const updatedSlides = presentation.slides.filter((_, i) => i !== slideIndex);
@@ -316,6 +318,8 @@ export const PresentationEdit: React.FC = () => {
         onSelectSlide={(idx) => navigate(`/presentation/${presentationId}/${idx + 1}`)}
         onReorderSlides={(slides) => updatePresentation({ ...presentation, slides })}
       />
+
+      <ErrorModal message={error} onClose={() => setError('')} />
 
       <HistoryModal 
         isOpen={isHistoryModalOpen}

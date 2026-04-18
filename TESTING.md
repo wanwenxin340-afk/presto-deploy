@@ -14,3 +14,15 @@ This test focuses on robustness and the custom error notification system:
 2. **UI Feedback**: Verifying that the custom `ErrorModal` appears instead of a browser alert.
 3. **Modal Interaction**: Ensuring the modal can be closed via the close button, clearing the error state.
 4. **Reasoning**: It's crucial for users to receive clear, non-intrusive feedback when things go wrong, and this test ensures our custom error handling component works as expected.
+
+## How to Run Tests
+1. Ensure the backend is running on port 5005.
+2. In the `frontend` directory, run `npm start` to start the development server on port 3000.
+3. To run tests in interactive mode:
+   ```bash
+   npx cypress open
+   ```
+4. To run tests in headless mode:
+   ```bash
+   npx cypress run
+   ```
