@@ -259,6 +259,65 @@ function DashboardPage() {
     }
   }
 
+  const handleDeleteQuiz = async (quizToDelete: Quiz) => {
+    const token = localStorage.getItem('token')
+    const confirmed = window.confirm(`Delete "${quizToDelete.name}"?`)
+
+    if (!confirmed) {
+      return
+    }
+
+    try {
+      const getRes = await fetch('http://localhost:5005/store', {
+        method: 'GET',
+        headers: {
+          Authorization: token || '',
+        },
+      })
+
+      const getData = await getRes.json()
+
+      if (getData.error) {
+        window.alert(getData.error)
+        return
+      }
+
+      const store = getData.store || {}
+      const currentQuizzes: Quiz[] = store.quizzes || []
+
+      const updatedQuizzes = currentQuizzes.filter((quiz, index) => {
+        const quizKey = quiz.id ?? quiz.quizId ?? index
+        const deleteKey = quizToDelete.id ?? quizToDelete.quizId
+        return quizKey !== deleteKey
+      })
+
+      const updatedStore = {
+        ...store,
+        quizzes: updatedQuizzes,
+      }
+
+      const putRes = await fetch('http://localhost:5005/store', {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: token || '',
+        },
+        body: JSON.stringify({ store: updatedStore }),
+      })
+
+      const putData = await putRes.json()
+
+      if (putData.error) {
+        window.alert(putData.error)
+        return
+      }
+
+      setQuizzes(updatedQuizzes)
+    } catch {
+      window.alert('Failed to delete quiz')
+    }
+  }
+
   useEffect(() => {
     fetchStore()
   }, [])
@@ -280,7 +339,8 @@ function DashboardPage() {
         <ul>
           {quizzes.map((quiz, index) => (
             <li key={quiz.id ?? quiz.quizId ?? index}>
-              {quiz.name}
+              {quiz.name}{' '}
+              <button onClick={() => handleDeleteQuiz(quiz)}>Delete</button>
             </li>
           ))}
         </ul>
