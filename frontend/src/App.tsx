@@ -429,6 +429,100 @@ function QuizDetailsPage() {
     }
   }
 
+  const handleRenameQuestion = async (questionToRename: Question) => {
+    const token = localStorage.getItem('token') || ''
+    const newText = window.prompt('Enter new question text', questionToRename.question)
+
+    if (!newText || !newText.trim()) {
+      return
+    }
+
+    try {
+      const store = await getStore(token)
+      const quizzes: Quiz[] = store.quizzes || []
+
+      const updatedQuizzes = quizzes.map((item, index) => {
+        const currentId = String(item.id ?? item.quizId ?? index)
+
+        if (currentId === quizId) {
+          const updatedQuestions = (item.questions || []).map((question) => {
+            if (question.id === questionToRename.id) {
+              return {
+                ...question,
+                question: newText.trim(),
+              }
+            }
+            return question
+          })
+
+          return {
+            ...item,
+            questions: updatedQuestions,
+          }
+        }
+
+        return item
+      })
+
+      await saveStore(token, {
+        ...store,
+        quizzes: updatedQuizzes,
+      })
+
+      const updatedQuiz =
+        updatedQuizzes.find((item, index) => String(item.id ?? item.quizId ?? index) === quizId) ||
+        null
+
+      setQuiz(updatedQuiz)
+    } catch (err) {
+      window.alert(err instanceof Error ? err.message : 'Failed to rename question')
+    }
+  }
+
+  const handleDeleteQuestion = async (questionToDelete: Question) => {
+    const token = localStorage.getItem('token') || ''
+    const confirmed = window.confirm(`Delete question "${questionToDelete.question}"?`)
+
+    if (!confirmed) {
+      return
+    }
+
+    try {
+      const store = await getStore(token)
+      const quizzes: Quiz[] = store.quizzes || []
+
+      const updatedQuizzes = quizzes.map((item, index) => {
+        const currentId = String(item.id ?? item.quizId ?? index)
+
+        if (currentId === quizId) {
+          const updatedQuestions = (item.questions || []).filter(
+            (question) => question.id !== questionToDelete.id
+          )
+
+          return {
+            ...item,
+            questions: updatedQuestions,
+          }
+        }
+
+        return item
+      })
+
+      await saveStore(token, {
+        ...store,
+        quizzes: updatedQuizzes,
+      })
+
+      const updatedQuiz =
+        updatedQuizzes.find((item, index) => String(item.id ?? item.quizId ?? index) === quizId) ||
+        null
+
+      setQuiz(updatedQuiz)
+    } catch (err) {
+      window.alert(err instanceof Error ? err.message : 'Failed to delete question')
+    }
+  }
+
   useEffect(() => {
     fetchQuiz()
   }, [quizId])
@@ -457,7 +551,11 @@ function QuizDetailsPage() {
           ) : (
             <ul>
               {quiz.questions.map((question) => (
-                <li key={question.id}>{question.question}</li>
+                <li key={question.id}>
+                  {question.question}{' '}
+                  <button onClick={() => handleRenameQuestion(question)}>Rename</button>{' '}
+                  <button onClick={() => handleDeleteQuestion(question)}>Delete</button>
+                </li>
               ))}
             </ul>
           )}
