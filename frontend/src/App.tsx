@@ -201,8 +201,45 @@ function DashboardPage() {
     }
   }
 
-  const handleCreateQuiz = async () => {
+  const saveQuizzesToStore = async (updatedQuizzes: Quiz[]) => {
     const token = localStorage.getItem('token')
+
+    const getRes = await fetch('http://localhost:5005/store', {
+      method: 'GET',
+      headers: {
+        Authorization: token || '',
+      },
+    })
+
+    const getData = await getRes.json()
+
+    if (getData.error) {
+      throw new Error(getData.error)
+    }
+
+    const store = getData.store || {}
+    const updatedStore = {
+      ...store,
+      quizzes: updatedQuizzes,
+    }
+
+    const putRes = await fetch('http://localhost:5005/store', {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: token || '',
+      },
+      body: JSON.stringify({ store: updatedStore }),
+    })
+
+    const putData = await putRes.json()
+
+    if (putData.error) {
+      throw new Error(putData.error)
+    }
+  }
+
+  const handleCreateQuiz = async () => {
     const name = window.prompt('Enter quiz name')
 
     if (!name || !name.trim()) {
@@ -210,57 +247,20 @@ function DashboardPage() {
     }
 
     try {
-      const getRes = await fetch('http://localhost:5005/store', {
-        method: 'GET',
-        headers: {
-          Authorization: token || '',
-        },
-      })
-
-      const getData = await getRes.json()
-
-      if (getData.error) {
-        window.alert(getData.error)
-        return
-      }
-
-      const store = getData.store || {}
-      const currentQuizzes = store.quizzes || []
-
       const newQuiz: Quiz = {
         id: Date.now(),
         name: name.trim(),
       }
 
-      const updatedStore = {
-        ...store,
-        quizzes: [...currentQuizzes, newQuiz],
-      }
-
-      const putRes = await fetch('http://localhost:5005/store', {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: token || '',
-        },
-        body: JSON.stringify({ store: updatedStore }),
-      })
-
-      const putData = await putRes.json()
-
-      if (putData.error) {
-        window.alert(putData.error)
-        return
-      }
-
-      setQuizzes([...currentQuizzes, newQuiz])
-    } catch {
-      window.alert('Failed to create quiz')
+      const updatedQuizzes = [...quizzes, newQuiz]
+      await saveQuizzesToStore(updatedQuizzes)
+      setQuizzes(updatedQuizzes)
+    } catch (err) {
+      window.alert(err instanceof Error ? err.message : 'Failed to create quiz')
     }
   }
 
-  const handleDeleteQuiz = async (quizToDelete: Quiz) => {
-    const token = localStorage.getItem('token')
+  const handleDeleteQuiz = async (quizToDelete: Quiz, indexToDelete: number) => {
     const confirmed = window.confirm(`Delete "${quizToDelete.name}"?`)
 
     if (!confirmed) {
@@ -268,53 +268,45 @@ function DashboardPage() {
     }
 
     try {
-      const getRes = await fetch('http://localhost:5005/store', {
-        method: 'GET',
-        headers: {
-          Authorization: token || '',
-        },
-      })
-
-      const getData = await getRes.json()
-
-      if (getData.error) {
-        window.alert(getData.error)
-        return
-      }
-
-      const store = getData.store || {}
-      const currentQuizzes: Quiz[] = store.quizzes || []
-
-      const updatedQuizzes = currentQuizzes.filter((quiz, index) => {
+      const updatedQuizzes = quizzes.filter((quiz, index) => {
         const quizKey = quiz.id ?? quiz.quizId ?? index
-        const deleteKey = quizToDelete.id ?? quizToDelete.quizId
+        const deleteKey = quizToDelete.id ?? quizToDelete.quizId ?? indexToDelete
         return quizKey !== deleteKey
       })
 
-      const updatedStore = {
-        ...store,
-        quizzes: updatedQuizzes,
-      }
+      await saveQuizzesToStore(updatedQuizzes)
+      setQuizzes(updatedQuizzes)
+    } catch (err) {
+      window.alert(err instanceof Error ? err.message : 'Failed to delete quiz')
+    }
+  }
 
-      const putRes = await fetch('http://localhost:5005/store', {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: token || '',
-        },
-        body: JSON.stringify({ store: updatedStore }),
+  const handleRenameQuiz = async (quizToRename: Quiz, indexToRename: number) => {
+    const newName = window.prompt('Enter new quiz name', quizToRename.name)
+
+    if (!newName || !newName.trim()) {
+      return
+    }
+
+    try {
+      const updatedQuizzes = quizzes.map((quiz, index) => {
+        const quizKey = quiz.id ?? quiz.quizId ?? index
+        const renameKey = quizToRename.id ?? quizToRename.quizId ?? indexToRename
+
+        if (quizKey === renameKey) {
+          return {
+            ...quiz,
+            name: newName.trim(),
+          }
+        }
+
+        return quiz
       })
 
-      const putData = await putRes.json()
-
-      if (putData.error) {
-        window.alert(putData.error)
-        return
-      }
-
+      await saveQuizzesToStore(updatedQuizzes)
       setQuizzes(updatedQuizzes)
-    } catch {
-      window.alert('Failed to delete quiz')
+    } catch (err) {
+      window.alert(err instanceof Error ? err.message : 'Failed to rename quiz')
     }
   }
 
@@ -340,7 +332,8 @@ function DashboardPage() {
           {quizzes.map((quiz, index) => (
             <li key={quiz.id ?? quiz.quizId ?? index}>
               {quiz.name}{' '}
-              <button onClick={() => handleDeleteQuiz(quiz)}>Delete</button>
+              <button onClick={() => handleRenameQuiz(quiz, index)}>Rename</button>{' '}
+              <button onClick={() => handleDeleteQuiz(quiz, index)}>Delete</button>
             </li>
           ))}
         </ul>
