@@ -363,6 +363,7 @@ function QuizDetailsPage() {
   const { quizId } = useParams()
   const [quiz, setQuiz] = useState<Quiz | null>(null)
   const [loading, setLoading] = useState(true)
+  const [thumbnailInput, setThumbnailInput] = useState('')
 
   const fetchQuiz = async () => {
     const token = localStorage.getItem('token') || ''
@@ -375,6 +376,7 @@ function QuizDetailsPage() {
         quizzes.find((item, index) => String(item.id ?? item.quizId ?? index) === quizId) || null
 
       setQuiz(foundQuiz)
+      setThumbnailInput(foundQuiz?.thumbnailUrl || '')
     } catch (err) {
       window.alert(err instanceof Error ? err.message : 'Failed to load quiz')
     } finally {
@@ -523,6 +525,42 @@ function QuizDetailsPage() {
     }
   }
 
+  const handleSaveThumbnail = async () => {
+    const token = localStorage.getItem('token') || ''
+
+    try {
+      const store = await getStore(token)
+      const quizzes: Quiz[] = store.quizzes || []
+
+      const updatedQuizzes = quizzes.map((item, index) => {
+        const currentId = String(item.id ?? item.quizId ?? index)
+
+        if (currentId === quizId) {
+          return {
+            ...item,
+            thumbnailUrl: thumbnailInput.trim(),
+          }
+        }
+
+        return item
+      })
+
+      await saveStore(token, {
+        ...store,
+        quizzes: updatedQuizzes,
+      })
+
+      const updatedQuiz =
+        updatedQuizzes.find((item, index) => String(item.id ?? item.quizId ?? index) === quizId) ||
+        null
+
+      setQuiz(updatedQuiz)
+      window.alert('Thumbnail saved')
+    } catch (err) {
+      window.alert(err instanceof Error ? err.message : 'Failed to save thumbnail')
+    }
+  }
+
   useEffect(() => {
     fetchQuiz()
   }, [quizId])
@@ -540,8 +578,24 @@ function QuizDetailsPage() {
         <div>
           <h2>{quiz.name}</h2>
           <p>Quiz ID: {String(quiz.id ?? quiz.quizId ?? '')}</p>
-          <p>Thumbnail: {quiz.thumbnailUrl || 'No thumbnail yet.'}</p>
           <p>Questions count: {quiz.questions?.length || 0}</p>
+
+          <h3>Thumbnail</h3>
+          <input
+            type="text"
+            placeholder="Enter thumbnail URL"
+            value={thumbnailInput}
+            onChange={(e) => setThumbnailInput(e.target.value)}
+          />
+          <button onClick={handleSaveThumbnail}>Save Thumbnail</button>
+
+          <div>
+            {quiz.thumbnailUrl ? (
+              <img src={quiz.thumbnailUrl} alt="Quiz thumbnail" width="200" />
+            ) : (
+              <p>No thumbnail yet.</p>
+            )}
+          </div>
 
           <button onClick={handleAddQuestion}>Add Question</button>
 
