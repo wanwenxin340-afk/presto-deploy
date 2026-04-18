@@ -8,6 +8,7 @@ import { LandingPage } from './pages/LandingPage'
 import { LoginPage } from './pages/Auth/LoginPage'
 import { RegisterPage } from './pages/Auth/RegisterPage'
 import { DashboardPage } from './pages/Dashboard'
+import { PresentationEdit } from './pages/PresentationEdit'
 import { Navbar } from './components/Navbar'
 
 
@@ -41,7 +42,7 @@ function AppRoutes() {
         path="/presentation/:presentationId/:slideId"
         element={
           <ProtectedRoute>
-            <div>Presentation Edit Page (Coming Soon)</div>
+            <PresentationEdit />
           </ProtectedRoute>
         }
       />

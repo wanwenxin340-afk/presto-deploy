@@ -1,0 +1,212 @@
+import React, { useState, useEffect, useCallback } from 'react';
+import { useParams, useNavigate } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext';
+import { getStore, saveStore } from '../api/helpers';
+import { Presentation, Slide } from '../utils/types';
+import { Button } from '../components/common/Button';
+import { Modal } from '../components/common/Modal';
+import { FormField, Label, Input } from '../components/common/Input';
+import { fileToDataUrl } from '../utils/helpers';
+import { ArrowLeft, ArrowRight, Trash2, Edit3, Plus, Home } from 'lucide-react';
+import * as S from './PresentationEditStyles';
+
+export const PresentationEdit: React.FC = () => {
+  const { presentationId, slideId } = useParams<{ presentationId: string; slideId: string }>();
+  const { token } = useAuth();
+  const navigate = useNavigate();
+
+  const [presentation, setPresentation] = useState<Presentation | null>(null);
+  const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
+  const [isEditModalOpen, setIsEditModalOpen] = useState(false);
+  const [editName, setEditName] = useState('');
+  const [editThumbnail, setEditThumbnail] = useState('');
+
+  const slideIndex = parseInt(slideId || '1') - 1;
+
+  const fetchPresentation = useCallback(async () => {
+    if (!token || !presentationId) return;
+    try {
+      const store = await getStore(token);
+      const pres = (store.store?.presentations || []).find((p: Presentation) => p.id === presentationId);
+      if (pres) {
+        setPresentation(pres);
+        setEditName(pres.name);
+        setEditThumbnail(pres.thumbnail || '');
+      } else {
+        navigate('/dashboard');
+      }
+    } catch (err) {
+      console.error(err);
+    }
+  }, [token, presentationId, navigate]);
+
+  useEffect(() => {
+    fetchPresentation();
+  }, [fetchPresentation]);
+
+  const updatePresentation = async (updatedPres: Presentation) => {
+    if (!token) return;
+    try {
+      const store = await getStore(token);
+      const updatedPresentations = (store.store?.presentations || []).map((p: Presentation) => 
+        p.id === presentationId ? updatedPres : p
+      );
+      await saveStore(token, { ...store.store, presentations: updatedPresentations });
+      setPresentation(updatedPres);
+    } catch (err) {
+      alert(err);
+    }
+  };
+
+  const handleDeletePresentation = async () => {
+    if (!token || !presentationId) return;
+    try {
+      const store = await getStore(token);
+      const updatedPresentations = (store.store?.presentations || []).filter((p: Presentation) => p.id !== presentationId);
+      await saveStore(token, { ...store.store, presentations: updatedPresentations });
+      navigate('/dashboard');
+    } catch (err) {
+      alert(err);
+    }
+  };
+
+  const handleEditSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!presentation) return;
+    updatePresentation({ ...presentation, name: editName, thumbnail: editThumbnail });
+    setIsEditModalOpen(false);
+  };
+
+  const handleAddSlide = () => {
+    if (!presentation) return;
+    const newSlide: Slide = { id: `slide-${Date.now()}`, elements: [] };
+    const updatedSlides = [...presentation.slides, newSlide];
+    updatePresentation({ ...presentation, slides: updatedSlides });
+    navigate(`/presentation/${presentationId}/${updatedSlides.length}`);
+  };
+
+  const handleDeleteSlide = () => {
+    if (!presentation) return;
+    if (presentation.slides.length === 1) {
+      alert('Cannot delete the only slide. Delete the presentation instead.');
+      return;
+    }
+    const updatedSlides = presentation.slides.filter((_, i) => i !== slideIndex);
+    updatePresentation({ ...presentation, slides: updatedSlides });
+    const nextSlide = Math.max(1, slideIndex);
+    navigate(`/presentation/${presentationId}/${nextSlide}`);
+  };
+
+  const navigateSlide = (direction: 'prev' | 'next') => {
+    if (!presentation) return;
+    const nextIndex = direction === 'prev' ? slideIndex : slideIndex + 2;
+    navigate(`/presentation/${presentationId}/${nextIndex}`);
+  };
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'ArrowLeft' && slideIndex > 0) navigateSlide('prev');
+      if (e.key === 'ArrowRight' && presentation && slideIndex < presentation.slides.length - 1) navigateSlide('next');
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [slideIndex, presentation]);
+
+  if (!presentation) return <div>Loading...</div>;
+
+  const currentSlide = presentation.slides[slideIndex];
+
+  return (
+    <S.EditContainer>
+      <S.TopBar>
+        <S.TitleSection>
+          <Button $variant="secondary" onClick={() => navigate('/dashboard')}>
+            <Home size={18} />
+          </Button>
+          <S.PresentationTitle>{presentation.name}</S.PresentationTitle>
+          <Button $variant="secondary" onClick={() => setIsEditModalOpen(true)}>
+            <Edit3 size={18} />
+          </Button>
+        </S.TitleSection>
+        <Button $variant="danger" onClick={() => setIsDeleteModalOpen(true)}>
+          <Trash2 size={18} /> Delete Presentation
+        </Button>
+      </S.TopBar>
+
+      <S.MainContent>
+        <S.SlideWorkspace>
+          <S.SlideCanvas $background={currentSlide?.background} $bgType={currentSlide?.backgroundType}>
+            <S.SlideNumber>{slideIndex + 1}</S.SlideNumber>
+          </S.SlideCanvas>
+
+          <S.Controls>
+            <Button 
+              $variant="secondary" 
+              disabled={slideIndex === 0} 
+              onClick={() => navigateSlide('prev')}
+            >
+              <ArrowLeft size={20} />
+            </Button>
+            <Button 
+              $variant="secondary" 
+              disabled={slideIndex === presentation.slides.length - 1} 
+              onClick={() => navigateSlide('next')}
+            >
+              <ArrowRight size={20} />
+            </Button>
+          </S.Controls>
+        </S.SlideWorkspace>
+
+        <S.Sidebar>
+          <Button onClick={handleAddSlide} style={{ width: '100%' }}>
+            <Plus size={18} /> Add Slide
+          </Button>
+          <Button $variant="danger" onClick={handleDeleteSlide} style={{ width: '100%' }}>
+            <Trash2 size={18} /> Delete Slide
+          </Button>
+        </S.Sidebar>
+      </S.MainContent>
+
+      {/* Delete Confirmation Modal */}
+      <Modal title="Are you sure?" isOpen={isDeleteModalOpen} onClose={() => setIsDeleteModalOpen(false)}>
+        <p>This will permanently delete the presentation.</p>
+        <div style={{ display: 'flex', gap: '10px', justifyContent: 'flex-end', marginTop: '20px' }}>
+          <Button $variant="secondary" onClick={() => setIsDeleteModalOpen(false)}>No</Button>
+          <Button $variant="danger" onClick={handleDeletePresentation}>Yes, Delete</Button>
+        </div>
+      </Modal>
+
+      {/* Edit Title/Thumbnail Modal */}
+      <Modal title="Edit Presentation" isOpen={isEditModalOpen} onClose={() => setIsEditModalOpen(false)}>
+        <form onSubmit={handleEditSubmit}>
+          <FormField>
+            <Label htmlFor="editName">Name</Label>
+            <Input id="editName" value={editName} onChange={(e) => setEditName(e.target.value)} required />
+          </FormField>
+          <FormField>
+            <Label htmlFor="editThumbnail">Thumbnail (File or URL)</Label>
+            <Input 
+              id="editThumbnail" 
+              type="file" 
+              accept="image/*" 
+              onChange={async (e) => {
+                const file = e.target.files?.[0];
+                if (file) setEditThumbnail(await fileToDataUrl(file));
+              }} 
+            />
+            <div style={{ margin: '8px 0', textAlign: 'center' }}>OR</div>
+            <Input 
+              placeholder="Enter Image URL" 
+              value={editThumbnail.startsWith('data:') ? '' : editThumbnail} 
+              onChange={(e) => setEditThumbnail(e.target.value)} 
+            />
+          </FormField>
+          <div style={{ display: 'flex', gap: '10px', justifyContent: 'flex-end' }}>
+            <Button type="button" $variant="secondary" onClick={() => setIsEditModalOpen(false)}>Cancel</Button>
+            <Button type="submit">Save Changes</Button>
+          </div>
+        </form>
+      </Modal>
+    </S.EditContainer>
+  );
+};
