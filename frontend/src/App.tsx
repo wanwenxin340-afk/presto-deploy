@@ -1,5 +1,9 @@
 import { useEffect, useState } from 'react'
-import { Routes, Route, Link, Navigate, useNavigate, useParams } from 'react-router-dom'
+import { Routes, Route, Link, Navigate, useNavigate, useParams, BrowserRouter } from 'react-router-dom'
+import { ThemeProvider } from 'styled-components'
+import { theme } from './styles/theme'
+import { GlobalStyles } from './styles/GlobalStyles'
+import { AuthProvider, useAuth } from './context/AuthContext'
 
 type Question = {
   id: number
@@ -678,16 +682,16 @@ function PlayPage() {
 }
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
-  const token = localStorage.getItem('token')
+  const { isAuthenticated } = useAuth()
 
-  if (!token) {
+  if (!isAuthenticated) {
     return <Navigate to="/login" replace />
   }
 
   return <>{children}</>
 }
 
-export default function App() {
+function AppRoutes() {
   return (
     <Routes>
       <Route path="/" element={<LandingPage />} />
@@ -719,5 +723,18 @@ export default function App() {
       />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
+  )
+}
+
+export default function App() {
+  return (
+    <ThemeProvider theme={theme}>
+      <GlobalStyles />
+      <AuthProvider>
+        <BrowserRouter>
+          <AppRoutes />
+        </BrowserRouter>
+      </AuthProvider>
+    </ThemeProvider>
   )
 }
