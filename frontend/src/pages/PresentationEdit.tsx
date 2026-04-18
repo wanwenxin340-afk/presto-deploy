@@ -2,12 +2,14 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { getStore, saveStore } from '../api/helpers';
-import { Presentation, Slide } from '../utils/types';
+import { Presentation, Slide, SlideElement } from '../utils/types';
 import { Button } from '../components/common/Button';
 import { Modal } from '../components/common/Modal';
+import { ElementModal } from '../components/ElementModal';
+import { ElementRenderer } from '../components/ElementRenderer';
 import { FormField, Label, Input } from '../components/common/Input';
 import { fileToDataUrl } from '../utils/helpers';
-import { ArrowLeft, ArrowRight, Trash2, Edit3, Plus, Home } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Trash2, Edit3, Plus, Home, Type, Image as ImageIcon, Video, Code } from 'lucide-react';
 import * as S from './PresentationEditStyles';
 
 export const PresentationEdit: React.FC = () => {
@@ -20,6 +22,10 @@ export const PresentationEdit: React.FC = () => {
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [editName, setEditName] = useState('');
   const [editThumbnail, setEditThumbnail] = useState('');
+
+  // Element state
+  const [elementTypeToAdd, setElementTypeToAdd] = useState<'text' | 'image' | 'video' | 'code' | null>(null);
+  const [editingElement, setEditingElement] = useState<SlideElement | null>(null);
 
   const slideIndex = parseInt(slideId || '1') - 1;
 
@@ -103,6 +109,35 @@ export const PresentationEdit: React.FC = () => {
     navigate(`/presentation/${presentationId}/${nextIndex}`);
   };
 
+  const handleAddOrUpdateElement = (elementData: Omit<SlideElement, 'id'>) => {
+    if (!presentation) return;
+    const updatedSlides = [...presentation.slides];
+    const currentElements = updatedSlides[slideIndex].elements;
+
+    if (editingElement) {
+      updatedSlides[slideIndex].elements = currentElements.map(el => 
+        el.id === editingElement.id ? { ...elementData, id: el.id } as SlideElement : el
+      );
+    } else {
+      const newElement: SlideElement = {
+        ...elementData,
+        id: `el-${Date.now()}`,
+      };
+      updatedSlides[slideIndex].elements = [...currentElements, newElement];
+    }
+
+    updatePresentation({ ...presentation, slides: updatedSlides });
+    setEditingElement(null);
+    setElementTypeToAdd(null);
+  };
+
+  const handleDeleteElement = (elementId: string) => {
+    if (!presentation) return;
+    const updatedSlides = [...presentation.slides];
+    updatedSlides[slideIndex].elements = updatedSlides[slideIndex].elements.filter(el => el.id !== elementId);
+    updatePresentation({ ...presentation, slides: updatedSlides });
+  };
+
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'ArrowLeft' && slideIndex > 0) navigateSlide('prev');
@@ -136,6 +171,17 @@ export const PresentationEdit: React.FC = () => {
       <S.MainContent>
         <S.SlideWorkspace>
           <S.SlideCanvas $background={currentSlide?.background} $bgType={currentSlide?.backgroundType}>
+            {currentSlide?.elements.map(el => (
+              <ElementRenderer 
+                key={el.id} 
+                element={el} 
+                onDoubleClick={() => setEditingElement(el)}
+                onContextMenu={(e) => {
+                  e.preventDefault();
+                  handleDeleteElement(el.id);
+                }}
+              />
+            ))}
             <S.SlideNumber>{slideIndex + 1}</S.SlideNumber>
           </S.SlideCanvas>
 
@@ -158,6 +204,20 @@ export const PresentationEdit: React.FC = () => {
         </S.SlideWorkspace>
 
         <S.Sidebar>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', borderBottom: '1px solid #ddd', paddingBottom: '16px' }}>
+            <Button onClick={() => setElementTypeToAdd('text')} style={{ width: '100%', display: 'flex', gap: '8px' }}>
+              <Type size={18} /> Text
+            </Button>
+            <Button onClick={() => setElementTypeToAdd('image')} style={{ width: '100%', display: 'flex', gap: '8px' }}>
+              <ImageIcon size={18} /> Image
+            </Button>
+            <Button onClick={() => setElementTypeToAdd('video')} style={{ width: '100%', display: 'flex', gap: '8px' }}>
+              <Video size={18} /> Video
+            </Button>
+            <Button onClick={() => setElementTypeToAdd('code')} style={{ width: '100%', display: 'flex', gap: '8px' }}>
+              <Code size={18} /> Code
+            </Button>
+          </div>
           <Button onClick={handleAddSlide} style={{ width: '100%' }}>
             <Plus size={18} /> Add Slide
           </Button>
@@ -166,6 +226,17 @@ export const PresentationEdit: React.FC = () => {
           </Button>
         </S.Sidebar>
       </S.MainContent>
+
+      <ElementModal 
+        isOpen={!!elementTypeToAdd || !!editingElement}
+        type={elementTypeToAdd}
+        editingElement={editingElement}
+        onClose={() => {
+          setElementTypeToAdd(null);
+          setEditingElement(null);
+        }}
+        onAdd={handleAddOrUpdateElement}
+      />
 
       {/* Delete Confirmation Modal */}
       <Modal title="Are you sure?" isOpen={isDeleteModalOpen} onClose={() => setIsDeleteModalOpen(false)}>
