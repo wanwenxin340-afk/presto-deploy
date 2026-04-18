@@ -3,9 +3,9 @@ import styled from 'styled-components';
 export const Button = styled.button<{ $variant?: 'primary' | 'secondary' | 'danger' }>`
   background-color: ${({ theme, $variant }) => {
     switch ($variant) {
-      case 'secondary': return theme.colors.secondary;
-      case 'danger': return theme.colors.error;
-      default: return theme.colors.primary;
+    case 'secondary': return theme.colors.secondary;
+    case 'danger': return theme.colors.error;
+    default: return theme.colors.primary;
     }
   }};
   color: white;

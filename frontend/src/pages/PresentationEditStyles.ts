@@ -1,4 +1,5 @@
 import styled from 'styled-components';
+import { motion } from 'framer-motion';
 
 export const EditContainer = styled.div`
   display: flex;
@@ -42,18 +43,27 @@ export const SlideWorkspace = styled.div`
   position: relative;
 `;
 
-export const SlideCanvas = styled.div<{ $background?: string; $bgType?: string }>`
+export const SlideCanvas = styled.div`
   width: 100%;
   max-width: 800px;
   aspect-ratio: 16 / 9;
-  background-color: ${({ theme, $background, $bgType }) => 
+  background-color: #eee;
+  box-shadow: ${({ theme }) => theme.shadows.md};
+  position: relative;
+  overflow: hidden;
+`;
+
+export const SlideContent = styled(motion.div)<{ $background?: string; $bgType?: string }>`
+  width: 100%;
+  height: 100%;
+  background-color: ${({ $background, $bgType }) => 
     $bgType === 'solid' ? $background : 'white'};
   background-image: ${({ $background, $bgType }) => 
     $bgType === 'gradient' ? $background : ($bgType === 'image' ? `url(${$background})` : 'none')};
   background-size: cover;
-  box-shadow: ${({ theme }) => theme.shadows.md};
-  position: relative;
-  overflow: hidden;
+  position: absolute;
+  top: 0;
+  left: 0;
 `;
 
 export const SlideNumber = styled.div`

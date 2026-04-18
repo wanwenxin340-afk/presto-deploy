@@ -3,7 +3,7 @@ export interface SlideElement {
   type: 'text' | 'image' | 'video' | 'code';
   size: { width: number; height: number }; // Percentage 0-100
   position: { x: number; y: number }; // Percentage 0-100
-  content: any; // Specific to element type
+  content: Record<string, unknown>; // Specific to element type
 }
 
 export interface Slide {
@@ -19,4 +19,8 @@ export interface Presentation {
   description?: string;
   thumbnail?: string;
   slides: Slide[];
+  defaultBackground?: string;
+  defaultBackgroundType?: 'solid' | 'gradient' | 'image';
+  history?: { timestamp: string; slides: Slide[] }[];
+  lastHistorySave?: string;
 }

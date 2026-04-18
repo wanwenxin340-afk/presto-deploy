@@ -2,8 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { Modal } from './common/Modal';
 import { FormField, Label, Input } from './common/Input';
 import { Button } from './common/Button';
-import { fileToDataUrl } from '../../utils/helpers';
-import { SlideElement } from '../../utils/types';
+import { fileToDataUrl } from '../utils/helpers';
+import type { SlideElement } from '../utils/types';
 import styled from 'styled-components';
 
 const TextArea = styled.textarea`
@@ -17,11 +17,21 @@ const TextArea = styled.textarea`
   min-height: 80px;
 `;
 
+const Select = styled.select`
+  width: 100%;
+  padding: ${({ theme }) => theme.spacing.sm};
+  border: 1px solid ${({ theme }) => theme.colors.border};
+  border-radius: ${({ theme }) => theme.borderRadius.sm};
+  font-size: 1rem;
+  margin-bottom: ${({ theme }) => theme.spacing.md};
+  outline: none;
+`;
+
 interface AddElementModalProps {
   isOpen: boolean;
   type: 'text' | 'image' | 'video' | 'code' | null;
   onClose: () => void;
-  onAdd: (element: Omit<SlideElement, 'id'>) => void;
+  onAdd: (_element: Omit<SlideElement, 'id'>) => void;
   editingElement?: SlideElement | null;
 }
 
@@ -35,6 +45,7 @@ export const ElementModal: React.FC<AddElementModalProps> = ({ isOpen, type, onC
   const [text, setText] = useState('');
   const [fontSize, setFontSize] = useState(1);
   const [color, setColor] = useState('#000000');
+  const [fontFamily, setFontFamily] = useState('Arial');
   
   // Image state
   const [src, setSrc] = useState('');
@@ -50,30 +61,50 @@ export const ElementModal: React.FC<AddElementModalProps> = ({ isOpen, type, onC
 
   useEffect(() => {
     if (editingElement) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setWidth(editingElement.size.width);
+       
       setHeight(editingElement.size.height);
+       
       setPosX(editingElement.position.x);
+       
       setPosY(editingElement.position.y);
       if (editingElement.type === 'text') {
-        setText(editingElement.content.text);
-        setFontSize(editingElement.content.fontSize);
-        setColor(editingElement.content.color);
+         
+        setText(editingElement.content.text as string);
+         
+        setFontSize(editingElement.content.fontSize as number);
+         
+        setColor(editingElement.content.color as string);
+         
+        setFontFamily(editingElement.content.fontFamily as string || 'Arial');
       } else if (editingElement.type === 'image') {
-        setSrc(editingElement.content.src);
-        setAlt(editingElement.content.alt);
+         
+        setSrc(editingElement.content.src as string);
+         
+        setAlt(editingElement.content.alt as string);
       } else if (editingElement.type === 'video') {
-        setVideoSrc(editingElement.content.src);
-        setAutoPlay(editingElement.content.autoPlay);
+         
+        setVideoSrc(editingElement.content.src as string);
+         
+        setAutoPlay(editingElement.content.autoPlay as boolean);
       } else if (editingElement.type === 'code') {
-        setCode(editingElement.content.code);
-        setCodeFontSize(editingElement.content.fontSize);
+         
+        setCode(editingElement.content.code as string);
+         
+        setCodeFontSize(editingElement.content.fontSize as number);
       }
     } else {
       // Defaults
+       
       setWidth(50); setHeight(50); setPosX(0); setPosY(0);
+       
       setText(''); setFontSize(1); setColor('#000000');
+       
       setSrc(''); setAlt('');
+       
       setVideoSrc(''); setAutoPlay(false);
+       
       setCode(''); setCodeFontSize(1);
     }
   }, [editingElement, isOpen]);
@@ -84,7 +115,7 @@ export const ElementModal: React.FC<AddElementModalProps> = ({ isOpen, type, onC
     const elementType = editingElement ? editingElement.type : type;
 
     if (elementType === 'text') {
-      content = { text, fontSize, color };
+      content = { text, fontSize, color, fontFamily };
     } else if (elementType === 'image') {
       content = { src, alt };
     } else if (elementType === 'video') {
@@ -150,6 +181,16 @@ export const ElementModal: React.FC<AddElementModalProps> = ({ isOpen, type, onC
                 <Input type="color" value={color} onChange={(e) => setColor(e.target.value)} required />
               </FormField>
             </div>
+            <FormField>
+              <Label>Font Family</Label>
+              <Select value={fontFamily} onChange={(e) => setFontFamily(e.target.value)}>
+                <option value="Arial">Arial</option>
+                <option value="Times New Roman">Times New Roman</option>
+                <option value="Courier New">Courier New</option>
+                <option value="Georgia">Georgia</option>
+                <option value="Verdana">Verdana</option>
+              </Select>
+            </FormField>
           </>
         )}
 

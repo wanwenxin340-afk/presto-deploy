@@ -2,14 +2,18 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { getStore, saveStore } from '../api/helpers';
-import { Presentation, Slide, SlideElement } from '../utils/types';
+import type { Presentation, Slide, SlideElement } from '../utils/types';
 import { Button } from '../components/common/Button';
 import { Modal } from '../components/common/Modal';
 import { ElementModal } from '../components/ElementModal';
 import { ElementRenderer } from '../components/ElementRenderer';
+import { BackgroundModal } from '../components/BackgroundModal';
+import { SlideControlPanel } from '../components/SlideControlPanel';
+import { HistoryModal } from '../components/HistoryModal';
 import { FormField, Label, Input } from '../components/common/Input';
 import { fileToDataUrl } from '../utils/helpers';
-import { ArrowLeft, ArrowRight, Trash2, Edit3, Plus, Home, Type, Image as ImageIcon, Video, Code } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Trash2, Edit3, Plus, Home, Type, Image as ImageIcon, Video, Code, Play, History } from 'lucide-react';
+import { AnimatePresence } from 'framer-motion';
 import * as S from './PresentationEditStyles';
 
 export const PresentationEdit: React.FC = () => {
@@ -26,6 +30,9 @@ export const PresentationEdit: React.FC = () => {
   // Element state
   const [elementTypeToAdd, setElementTypeToAdd] = useState<'text' | 'image' | 'video' | 'code' | null>(null);
   const [editingElement, setEditingElement] = useState<SlideElement | null>(null);
+  const [isBackgroundModalOpen, setIsBackgroundModalOpen] = useState(false);
+  const [isSlidePanelOpen, setIsSlidePanelOpen] = useState(false);
+  const [isHistoryModalOpen, setIsHistoryModalOpen] = useState(false);
 
   const slideIndex = parseInt(slideId || '1') - 1;
 
@@ -47,11 +54,24 @@ export const PresentationEdit: React.FC = () => {
   }, [token, presentationId, navigate]);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     fetchPresentation();
   }, [fetchPresentation]);
 
   const updatePresentation = async (updatedPres: Presentation) => {
     if (!token) return;
+    
+    // History logic: minimum 1 minute between saves
+    const now = new Date();
+    const lastSave = updatedPres.lastHistorySave ? new Date(updatedPres.lastHistorySave) : null;
+    const shouldSaveHistory = !lastSave || (now.getTime() - lastSave.getTime() > 60000);
+
+    if (shouldSaveHistory) {
+      const historyEntry = { timestamp: now.toISOString(), slides: JSON.parse(JSON.stringify(updatedPres.slides)) };
+      updatedPres.history = [historyEntry, ...(updatedPres.history || [])].slice(0, 50); // keep last 50
+      updatedPres.lastHistorySave = now.toISOString();
+    }
+
     try {
       const store = await getStore(token);
       const updatedPresentations = (store.store?.presentations || []).map((p: Presentation) => 
@@ -85,7 +105,12 @@ export const PresentationEdit: React.FC = () => {
 
   const handleAddSlide = () => {
     if (!presentation) return;
-    const newSlide: Slide = { id: `slide-${Date.now()}`, elements: [] };
+    const newSlide: Slide = { 
+      id: `slide-${Date.now()}`, 
+      elements: [],
+      background: presentation.defaultBackground,
+      backgroundType: presentation.defaultBackgroundType
+    };
     const updatedSlides = [...presentation.slides, newSlide];
     updatePresentation({ ...presentation, slides: updatedSlides });
     navigate(`/presentation/${presentationId}/${updatedSlides.length}`);
@@ -138,6 +163,19 @@ export const PresentationEdit: React.FC = () => {
     updatePresentation({ ...presentation, slides: updatedSlides });
   };
 
+  const handleSaveBackground = (bg: string, type: 'solid' | 'gradient' | 'image', isDefault: boolean) => {
+    if (!presentation) return;
+    const updatedSlides = [...presentation.slides];
+    updatedSlides[slideIndex] = { ...updatedSlides[slideIndex], background: bg, backgroundType: type };
+    
+    const updatedPres = { ...presentation, slides: updatedSlides };
+    if (isDefault) {
+      updatedPres.defaultBackground = bg;
+      updatedPres.defaultBackgroundType = type;
+    }
+    updatePresentation(updatedPres);
+  };
+
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'ArrowLeft' && slideIndex > 0) navigateSlide('prev');
@@ -162,6 +200,9 @@ export const PresentationEdit: React.FC = () => {
           <Button $variant="secondary" onClick={() => setIsEditModalOpen(true)}>
             <Edit3 size={18} />
           </Button>
+          <Button $variant="secondary" onClick={() => window.open(`/preview/${presentationId}/${slideId}`, '_blank')}>
+            <Play size={18} /> Preview
+          </Button>
         </S.TitleSection>
         <Button $variant="danger" onClick={() => setIsDeleteModalOpen(true)}>
           <Trash2 size={18} /> Delete Presentation
@@ -170,19 +211,31 @@ export const PresentationEdit: React.FC = () => {
 
       <S.MainContent>
         <S.SlideWorkspace>
-          <S.SlideCanvas $background={currentSlide?.background} $bgType={currentSlide?.backgroundType}>
-            {currentSlide?.elements.map(el => (
-              <ElementRenderer 
-                key={el.id} 
-                element={el} 
-                onDoubleClick={() => setEditingElement(el)}
-                onContextMenu={(e) => {
-                  e.preventDefault();
-                  handleDeleteElement(el.id);
-                }}
-              />
-            ))}
-            <S.SlideNumber>{slideIndex + 1}</S.SlideNumber>
+          <S.SlideCanvas>
+            <AnimatePresence initial={false}>
+              <S.SlideContent
+                key={slideId}
+                $background={currentSlide?.background}
+                $bgType={currentSlide?.backgroundType}
+                initial={{ opacity: 0, x: 50 }}
+                animate={{ opacity: 1, x: 0 }}
+                exit={{ opacity: 0, x: -50 }}
+                transition={{ duration: 0.3 }}
+              >
+                {currentSlide?.elements.map(el => (
+                  <ElementRenderer 
+                    key={el.id} 
+                    element={el} 
+                    onDoubleClick={() => setEditingElement(el)}
+                    onContextMenu={(e) => {
+                      e.preventDefault();
+                      handleDeleteElement(el.id);
+                    }}
+                  />
+                ))}
+                <S.SlideNumber>{slideIndex + 1}</S.SlideNumber>
+              </S.SlideContent>
+            </AnimatePresence>
           </S.SlideCanvas>
 
           <S.Controls>
@@ -217,6 +270,15 @@ export const PresentationEdit: React.FC = () => {
             <Button onClick={() => setElementTypeToAdd('code')} style={{ width: '100%', display: 'flex', gap: '8px' }}>
               <Code size={18} /> Code
             </Button>
+            <Button onClick={() => setIsBackgroundModalOpen(true)} style={{ width: '100%', display: 'flex', gap: '8px' }}>
+              🎨 Background
+            </Button>
+            <Button onClick={() => setIsSlidePanelOpen(true)} style={{ width: '100%', display: 'flex', gap: '8px' }}>
+              🗂️ Slides
+            </Button>
+            <Button onClick={() => setIsHistoryModalOpen(true)} style={{ width: '100%', display: 'flex', gap: '8px' }}>
+              <History size={18} /> History
+            </Button>
           </div>
           <Button onClick={handleAddSlide} style={{ width: '100%' }}>
             <Plus size={18} /> Add Slide
@@ -236,6 +298,30 @@ export const PresentationEdit: React.FC = () => {
           setEditingElement(null);
         }}
         onAdd={handleAddOrUpdateElement}
+      />
+
+      <BackgroundModal 
+        isOpen={isBackgroundModalOpen}
+        onClose={() => setIsBackgroundModalOpen(false)}
+        currentBackground={currentSlide?.background}
+        currentType={currentSlide?.backgroundType}
+        onSave={handleSaveBackground}
+      />
+
+      <SlideControlPanel 
+        isOpen={isSlidePanelOpen}
+        onClose={() => setIsSlidePanelOpen(false)}
+        presentation={presentation}
+        currentSlideIndex={slideIndex}
+        onSelectSlide={(idx) => navigate(`/presentation/${presentationId}/${idx + 1}`)}
+        onReorderSlides={(slides) => updatePresentation({ ...presentation, slides })}
+      />
+
+      <HistoryModal 
+        isOpen={isHistoryModalOpen}
+        onClose={() => setIsHistoryModalOpen(false)}
+        presentation={presentation}
+        onRestore={(slides) => updatePresentation({ ...presentation, slides })}
       />
 
       {/* Delete Confirmation Modal */}

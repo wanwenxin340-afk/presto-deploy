@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Modal } from './common/Modal';
 import { FormField, Label, Input } from './common/Input';
 import { Button } from './common/Button';
-import { fileToDataUrl } from '../../utils/helpers';
+import { fileToDataUrl } from '../utils/helpers';
 import styled from 'styled-components';
 
 const TextArea = styled.textarea`
@@ -24,7 +24,7 @@ const TextArea = styled.textarea`
 interface NewPresentationModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onCreate: (name: string, description: string, thumbnail: string) => void;
+  onCreate: (_name: string, _description: string, _thumbnail: string) => void;
 }
 
 export const NewPresentationModal: React.FC<NewPresentationModalProps> = ({ isOpen, onClose, onCreate }) => {

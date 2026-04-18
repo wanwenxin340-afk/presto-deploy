@@ -66,7 +66,7 @@ export const LoginPage: React.FC = () => {
         <Button type="submit" style={{ width: '100%' }}>Login</Button>
       </form>
       <div style={{ marginTop: '1rem', textAlign: 'center', fontSize: '0.875rem' }}>
-        Don't have an account? <Link to="/register">Register here</Link>
+        Don&apos;t have an account? <Link to="/register">Register here</Link>
       </div>
       <ErrorModal message={error} onClose={() => setError('')} />
     </AuthLayout>

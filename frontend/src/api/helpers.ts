@@ -1,8 +1,8 @@
 const BACKEND_PORT = 5005;
 const BASE_URL = `http://localhost:${BACKEND_PORT}`;
 
-export const apiCall = async (path: string, method: 'GET' | 'POST' | 'PUT' | 'DELETE', body?: any, token?: string) => {
-  const headers: HeadersInit = {
+export const apiCall = async (path: string, method: 'GET' | 'POST' | 'PUT' | 'DELETE', body?: unknown, token?: string) => {
+  const headers: Record<string, string> = {
     'Content-Type': 'application/json',
   };
   if (token) {
@@ -23,4 +23,4 @@ export const apiCall = async (path: string, method: 'GET' | 'POST' | 'PUT' | 'DE
 };
 
 export const getStore = (token: string) => apiCall('/store', 'GET', undefined, token);
-export const saveStore = (token: string, store: any) => apiCall('/store', 'PUT', { store }, token);
+export const saveStore = (token: string, store: unknown) => apiCall('/store', 'PUT', { store }, token);

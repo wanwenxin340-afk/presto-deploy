@@ -2,14 +2,13 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { getStore, saveStore } from '../api/helpers';
-import { Presentation } from '../utils/types';
+import type { Presentation } from '../utils/types';
 import { Button } from '../components/common/Button';
 import { NewPresentationModal } from '../components/NewPresentationModal';
 import * as S from './DashboardStyles';
 
 export const DashboardPage: React.FC = () => {
   const [presentations, setPresentations] = useState<Presentation[]>([]);
-  const [loading, setLoading] = useState(true);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const { token } = useAuth();
   const navigate = useNavigate();
@@ -21,8 +20,6 @@ export const DashboardPage: React.FC = () => {
       setPresentations(store.store?.presentations || []);
     } catch (err) {
       console.error(err);
-    } finally {
-      setLoading(false);
     }
   };
 
@@ -45,6 +42,7 @@ export const DashboardPage: React.FC = () => {
   };
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     fetchPresentations();
   }, [token]);
 

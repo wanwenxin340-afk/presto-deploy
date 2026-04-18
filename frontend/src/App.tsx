@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react'
-import { Routes, Route, Link, Navigate, useNavigate, useParams, BrowserRouter } from 'react-router-dom'
+import React from 'react'
+import { Routes, Route, Navigate, BrowserRouter } from 'react-router-dom'
 import { ThemeProvider } from 'styled-components'
 import { theme } from './styles/theme'
 import { GlobalStyles } from './styles/GlobalStyles'
@@ -9,10 +9,8 @@ import { LoginPage } from './pages/Auth/LoginPage'
 import { RegisterPage } from './pages/Auth/RegisterPage'
 import { DashboardPage } from './pages/Dashboard'
 import { PresentationEdit } from './pages/PresentationEdit'
+import { PresentationPreview } from './pages/PresentationPreview'
 import { Navbar } from './components/Navbar'
-
-
-}
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const { isAuthenticated } = useAuth()
@@ -43,6 +41,14 @@ function AppRoutes() {
         element={
           <ProtectedRoute>
             <PresentationEdit />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/preview/:presentationId/:slideId"
+        element={
+          <ProtectedRoute>
+            <PresentationPreview />
           </ProtectedRoute>
         }
       />
