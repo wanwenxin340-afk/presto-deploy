@@ -1,15 +1,17 @@
 import { useEffect, useState } from 'react'
 import { Routes, Route, Link, Navigate, useNavigate, useParams } from 'react-router-dom'
 
+type Question = {
+  id: number
+  question: string
+}
+
 type Quiz = {
   id?: number
   quizId?: number
   name: string
   thumbnailUrl?: string
-  questions?: Array<{
-    id: number
-    question: string
-  }>
+  questions?: Question[]
 }
 
 function LandingPage() {
@@ -380,6 +382,53 @@ function QuizDetailsPage() {
     }
   }
 
+  const handleAddQuestion = async () => {
+    const token = localStorage.getItem('token') || ''
+    const questionText = window.prompt('Enter question text')
+
+    if (!questionText || !questionText.trim()) {
+      return
+    }
+
+    try {
+      const store = await getStore(token)
+      const quizzes: Quiz[] = store.quizzes || []
+
+      const updatedQuizzes = quizzes.map((item, index) => {
+        const currentId = String(item.id ?? item.quizId ?? index)
+
+        if (currentId === quizId) {
+          const currentQuestions = item.questions || []
+
+          const newQuestion: Question = {
+            id: Date.now(),
+            question: questionText.trim(),
+          }
+
+          return {
+            ...item,
+            questions: [...currentQuestions, newQuestion],
+          }
+        }
+
+        return item
+      })
+
+      await saveStore(token, {
+        ...store,
+        quizzes: updatedQuizzes,
+      })
+
+      const updatedQuiz =
+        updatedQuizzes.find((item, index) => String(item.id ?? item.quizId ?? index) === quizId) ||
+        null
+
+      setQuiz(updatedQuiz)
+    } catch (err) {
+      window.alert(err instanceof Error ? err.message : 'Failed to add question')
+    }
+  }
+
   useEffect(() => {
     fetchQuiz()
   }, [quizId])
@@ -399,6 +448,8 @@ function QuizDetailsPage() {
           <p>Quiz ID: {String(quiz.id ?? quiz.quizId ?? '')}</p>
           <p>Thumbnail: {quiz.thumbnailUrl || 'No thumbnail yet.'}</p>
           <p>Questions count: {quiz.questions?.length || 0}</p>
+
+          <button onClick={handleAddQuestion}>Add Question</button>
 
           <h3>Questions</h3>
           {!quiz.questions || quiz.questions.length === 0 ? (
