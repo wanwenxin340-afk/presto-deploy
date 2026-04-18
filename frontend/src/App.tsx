@@ -7,6 +7,7 @@ import { AuthProvider, useAuth } from './context/AuthContext'
 import { LandingPage } from './pages/LandingPage'
 import { LoginPage } from './pages/Auth/LoginPage'
 import { RegisterPage } from './pages/Auth/RegisterPage'
+import { Navbar } from './components/Navbar'
 
 type Question = {
   id: number
@@ -581,6 +582,7 @@ export default function App() {
       <GlobalStyles />
       <AuthProvider>
         <BrowserRouter>
+          <Navbar />
           <AppRoutes />
         </BrowserRouter>
       </AuthProvider>
