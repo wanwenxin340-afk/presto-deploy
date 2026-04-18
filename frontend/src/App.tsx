@@ -645,3 +645,79 @@ function PlayPage() {
       <button onClick={() => navigate('/dashboard')}>Back to Dashboard</button>
 
       {loading ? (
+        <p>Loading...</p>
+      ) : !quiz ? (
+        <p>Quiz not found.</p>
+      ) : (
+        <div>
+          <h2>{quiz.name}</h2>
+          {quiz.thumbnailUrl ? (
+            <img src={quiz.thumbnailUrl} alt="Quiz thumbnail" width="200" />
+          ) : (
+            <p>No thumbnail.</p>
+          )}
+
+          <p>Status: {quiz.activeSession ? 'Session Active' : 'Session Inactive'}</p>
+
+          <h3>Questions</h3>
+          {!quiz.questions || quiz.questions.length === 0 ? (
+            <p>No questions available.</p>
+          ) : (
+            <ol>
+              {quiz.questions.map((question) => (
+                <li key={question.id}>{question.question}</li>
+              ))}
+            </ol>
+          )}
+
+          <button onClick={handleEndSession}>End Session</button>
+        </div>
+      )}
+    </div>
+  )
+}
+
+function ProtectedRoute({ children }: { children: React.ReactNode }) {
+  const token = localStorage.getItem('token')
+
+  if (!token) {
+    return <Navigate to="/login" replace />
+  }
+
+  return <>{children}</>
+}
+
+export default function App() {
+  return (
+    <Routes>
+      <Route path="/" element={<LandingPage />} />
+      <Route path="/login" element={<LoginPage />} />
+      <Route path="/register" element={<RegisterPage />} />
+      <Route
+        path="/dashboard"
+        element={
+          <ProtectedRoute>
+            <DashboardPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/quiz/:quizId"
+        element={
+          <ProtectedRoute>
+            <QuizDetailsPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/play/:quizId"
+        element={
+          <ProtectedRoute>
+            <PlayPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
+  )
+}
