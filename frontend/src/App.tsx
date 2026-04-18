@@ -1,10 +1,15 @@
 import { useEffect, useState } from 'react'
-import { Routes, Route, Link, Navigate, useNavigate } from 'react-router-dom'
+import { Routes, Route, Link, Navigate, useNavigate, useParams } from 'react-router-dom'
 
 type Quiz = {
   id?: number
   quizId?: number
   name: string
+  thumbnailUrl?: string
+  questions?: Array<{
+    id: number
+    question: string
+  }>
 }
 
 function LandingPage() {
@@ -163,6 +168,40 @@ function RegisterPage() {
   )
 }
 
+async function getStore(token: string) {
+  const res = await fetch('http://localhost:5005/store', {
+    method: 'GET',
+    headers: {
+      Authorization: token,
+    },
+  })
+
+  const data = await res.json()
+
+  if (data.error) {
+    throw new Error(data.error)
+  }
+
+  return data.store || {}
+}
+
+async function saveStore(token: string, store: unknown) {
+  const res = await fetch('http://localhost:5005/store', {
+    method: 'PUT',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: token,
+    },
+    body: JSON.stringify({ store }),
+  })
+
+  const data = await res.json()
+
+  if (data.error) {
+    throw new Error(data.error)
+  }
+}
+
 function DashboardPage() {
   const navigate = useNavigate()
   const [quizzes, setQuizzes] = useState<Quiz[]>([])
@@ -174,72 +213,20 @@ function DashboardPage() {
   }
 
   const fetchStore = async () => {
-    const token = localStorage.getItem('token')
+    const token = localStorage.getItem('token') || ''
 
     try {
-      const res = await fetch('http://localhost:5005/store', {
-        method: 'GET',
-        headers: {
-          Authorization: token || '',
-        },
-      })
-
-      const data = await res.json()
-
-      if (data.error) {
-        window.alert(data.error)
-        setLoading(false)
-        return
-      }
-
-      const store = data.store || {}
+      const store = await getStore(token)
       setQuizzes(store.quizzes || [])
-    } catch {
-      window.alert('Failed to load store')
+    } catch (err) {
+      window.alert(err instanceof Error ? err.message : 'Failed to load store')
     } finally {
       setLoading(false)
     }
   }
 
-  const saveQuizzesToStore = async (updatedQuizzes: Quiz[]) => {
-    const token = localStorage.getItem('token')
-
-    const getRes = await fetch('http://localhost:5005/store', {
-      method: 'GET',
-      headers: {
-        Authorization: token || '',
-      },
-    })
-
-    const getData = await getRes.json()
-
-    if (getData.error) {
-      throw new Error(getData.error)
-    }
-
-    const store = getData.store || {}
-    const updatedStore = {
-      ...store,
-      quizzes: updatedQuizzes,
-    }
-
-    const putRes = await fetch('http://localhost:5005/store', {
-      method: 'PUT',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: token || '',
-      },
-      body: JSON.stringify({ store: updatedStore }),
-    })
-
-    const putData = await putRes.json()
-
-    if (putData.error) {
-      throw new Error(putData.error)
-    }
-  }
-
   const handleCreateQuiz = async () => {
+    const token = localStorage.getItem('token') || ''
     const name = window.prompt('Enter quiz name')
 
     if (!name || !name.trim()) {
@@ -250,10 +237,18 @@ function DashboardPage() {
       const newQuiz: Quiz = {
         id: Date.now(),
         name: name.trim(),
+        thumbnailUrl: '',
+        questions: [],
       }
 
       const updatedQuizzes = [...quizzes, newQuiz]
-      await saveQuizzesToStore(updatedQuizzes)
+      const store = await getStore(token)
+
+      await saveStore(token, {
+        ...store,
+        quizzes: updatedQuizzes,
+      })
+
       setQuizzes(updatedQuizzes)
     } catch (err) {
       window.alert(err instanceof Error ? err.message : 'Failed to create quiz')
@@ -261,6 +256,7 @@ function DashboardPage() {
   }
 
   const handleDeleteQuiz = async (quizToDelete: Quiz, indexToDelete: number) => {
+    const token = localStorage.getItem('token') || ''
     const confirmed = window.confirm(`Delete "${quizToDelete.name}"?`)
 
     if (!confirmed) {
@@ -274,7 +270,13 @@ function DashboardPage() {
         return quizKey !== deleteKey
       })
 
-      await saveQuizzesToStore(updatedQuizzes)
+      const store = await getStore(token)
+
+      await saveStore(token, {
+        ...store,
+        quizzes: updatedQuizzes,
+      })
+
       setQuizzes(updatedQuizzes)
     } catch (err) {
       window.alert(err instanceof Error ? err.message : 'Failed to delete quiz')
@@ -282,6 +284,7 @@ function DashboardPage() {
   }
 
   const handleRenameQuiz = async (quizToRename: Quiz, indexToRename: number) => {
+    const token = localStorage.getItem('token') || ''
     const newName = window.prompt('Enter new quiz name', quizToRename.name)
 
     if (!newName || !newName.trim()) {
@@ -303,7 +306,13 @@ function DashboardPage() {
         return quiz
       })
 
-      await saveQuizzesToStore(updatedQuizzes)
+      const store = await getStore(token)
+
+      await saveStore(token, {
+        ...store,
+        quizzes: updatedQuizzes,
+      })
+
       setQuizzes(updatedQuizzes)
     } catch (err) {
       window.alert(err instanceof Error ? err.message : 'Failed to rename quiz')
@@ -329,14 +338,79 @@ function DashboardPage() {
         <p>No quizzes yet.</p>
       ) : (
         <ul>
-          {quizzes.map((quiz, index) => (
-            <li key={quiz.id ?? quiz.quizId ?? index}>
-              {quiz.name}{' '}
-              <button onClick={() => handleRenameQuiz(quiz, index)}>Rename</button>{' '}
-              <button onClick={() => handleDeleteQuiz(quiz, index)}>Delete</button>
-            </li>
-          ))}
+          {quizzes.map((quiz, index) => {
+            const quizKey = String(quiz.id ?? quiz.quizId ?? index)
+
+            return (
+              <li key={quizKey}>
+                {quiz.name}{' '}
+                <button onClick={() => navigate(`/quiz/${quizKey}`)}>Edit</button>{' '}
+                <button onClick={() => handleRenameQuiz(quiz, index)}>Rename</button>{' '}
+                <button onClick={() => handleDeleteQuiz(quiz, index)}>Delete</button>
+              </li>
+            )
+          })}
         </ul>
+      )}
+    </div>
+  )
+}
+
+function QuizDetailsPage() {
+  const navigate = useNavigate()
+  const { quizId } = useParams()
+  const [quiz, setQuiz] = useState<Quiz | null>(null)
+  const [loading, setLoading] = useState(true)
+
+  const fetchQuiz = async () => {
+    const token = localStorage.getItem('token') || ''
+
+    try {
+      const store = await getStore(token)
+      const quizzes: Quiz[] = store.quizzes || []
+
+      const foundQuiz =
+        quizzes.find((item, index) => String(item.id ?? item.quizId ?? index) === quizId) || null
+
+      setQuiz(foundQuiz)
+    } catch (err) {
+      window.alert(err instanceof Error ? err.message : 'Failed to load quiz')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    fetchQuiz()
+  }, [quizId])
+
+  return (
+    <div>
+      <h1>Quiz Details</h1>
+      <button onClick={() => navigate('/dashboard')}>Back to Dashboard</button>
+
+      {loading ? (
+        <p>Loading...</p>
+      ) : !quiz ? (
+        <p>Quiz not found.</p>
+      ) : (
+        <div>
+          <h2>{quiz.name}</h2>
+          <p>Quiz ID: {String(quiz.id ?? quiz.quizId ?? '')}</p>
+          <p>Thumbnail: {quiz.thumbnailUrl || 'No thumbnail yet.'}</p>
+          <p>Questions count: {quiz.questions?.length || 0}</p>
+
+          <h3>Questions</h3>
+          {!quiz.questions || quiz.questions.length === 0 ? (
+            <p>No questions yet.</p>
+          ) : (
+            <ul>
+              {quiz.questions.map((question) => (
+                <li key={question.id}>{question.question}</li>
+              ))}
+            </ul>
+          )}
+        </div>
       )}
     </div>
   )
@@ -363,6 +437,14 @@ export default function App() {
         element={
           <ProtectedRoute>
             <DashboardPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/quiz/:quizId"
+        element={
+          <ProtectedRoute>
+            <QuizDetailsPage />
           </ProtectedRoute>
         }
       />
